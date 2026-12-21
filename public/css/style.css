@@ -146,3 +146,35 @@ input:focus,select:focus,textarea:focus{border-color:#79a99c;box-shadow:0 0 0 3p
   body:before,.topbar:after,.card,#toast{animation:none!important}
   .card:hover,.slot:hover{transform:none}
 }
+
+
+/* Login page: hide workspace navigation and center the form */
+body:has(#loginForm) .layout{
+  display:block;
+  min-height:calc(100vh - 70px);
+}
+body:has(#loginForm) #sideNav{
+  display:none;
+}
+body:has(#loginForm) main{
+  width:100%;
+  max-width:none;
+  min-height:calc(100vh - 70px);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:32px 20px;
+}
+body:has(#loginForm) #loginForm{
+  width:100%;
+}
+body:has(#loginForm) main > .card{
+  width:min(420px,100%);
+  margin:0 auto;
+}
+@media(max-width:680px){
+  body:has(#loginForm) main{
+    min-height:calc(100vh - 64px);
+    padding:24px 16px;
+  }
+}
