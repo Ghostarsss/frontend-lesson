@@ -94,3 +94,55 @@ form .error{min-height:1.2em}
   .slot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Refined festive polish: restrained color accents and gentle motion */
+:root{
+  --primary:#287a68;--primary-dark:#205b55;--primary-soft:#eaf5f2;
+  --accent:#d66a68;--accent-soft:#fff1ef;--gold:#d2a85f;
+  --blue-soft:#edf3fb;--blue:#557eaf;
+  --shadow:0 10px 30px rgba(35,58,66,.065);
+  --shadow-hover:0 16px 38px rgba(35,58,66,.11);
+}
+body{
+  background:
+    radial-gradient(ellipse at 8% 16%,rgba(219,232,246,.42),transparent 25%),
+    radial-gradient(ellipse at 92% 4%,rgba(224,239,228,.58),transparent 28%),
+    linear-gradient(180deg,#f8f9f7 0%,#f3f6f4 100%);
+}
+body:before{animation:festive-drift 18s ease-in-out infinite alternate}
+.topbar{background:linear-gradient(108deg,#214b50 0%,#287a68 58%,#397f77 100%);border-bottom-color:#d66a68}
+.topbar:after{animation:soft-twinkle 5s ease-in-out infinite alternate}
+.brand:before{color:#f3d79e;background:linear-gradient(145deg,rgba(255,255,255,.18),rgba(255,255,255,.07));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+#sideNav a{transition:background .22s ease,color .22s ease,transform .22s ease,border-color .22s ease}
+#sideNav a:nth-of-type(3n+2):not(.active):hover{background:var(--blue-soft);color:var(--blue)}
+#sideNav a.active{background:linear-gradient(105deg,#e8f4ef 0%,#f2f6f9 100%);border-color:#d9e9e3}
+#sideNav a.active:before{background:linear-gradient(135deg,#d66a68,#e0ad61)}
+.card{animation:card-enter .48s cubic-bezier(.2,.7,.2,1) both}
+.card:nth-of-type(2){animation-delay:45ms}.card:nth-of-type(3){animation-delay:90ms}.card:nth-of-type(4){animation-delay:135ms}
+.card:hover{transform:translateY(-2px)}
+.card>h2:first-child:before{background:linear-gradient(180deg,#287a68 0%,#6e9fb0 58%,#d6a65c 100%)}
+button{background:linear-gradient(135deg,#398a76,#287565);border-color:#287565;transition:transform .2s ease,box-shadow .2s ease,filter .2s ease,background .2s ease}
+button:hover{box-shadow:0 7px 17px rgba(40,117,101,.2)}
+button.secondary{color:#356f69;border-color:#d2e2dc}
+button.secondary:hover{background:linear-gradient(120deg,#edf6f2,#f1f5fa)}
+button.danger{background:linear-gradient(135deg,#df7770,#c95b61);border-color:#c95b61}
+.badge.ok{color:#28745d;border-color:#cce6d9;background:#edf8f2}
+.badge.warn{color:#986c28;border-color:#f0e1c2;background:#fff9ed}
+.badge.bad{color:#b64f55;border-color:#f1d3d0;background:#fff2f0}
+.badge.muted{color:#647681;border-color:#dce5e9;background:#f2f6f8}
+.slot{transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.slot:hover{transform:translateY(-2px);border-color:#c8ded7;box-shadow:0 8px 18px rgba(40,80,70,.08)}
+.slot.可申请{background:linear-gradient(145deg,#f3faf5,#f6f9fc);border-color:#c7e2d0}
+tbody tr:hover{background:#f4f8f8}
+input:focus,select:focus,textarea:focus{border-color:#79a99c;box-shadow:0 0 0 3px rgba(76,143,126,.12)}
+#toast{background:linear-gradient(110deg,#214b50,#287565);border-color:rgba(255,255,255,.2);animation:toast-in .25s ease-out}
+.empty{background:linear-gradient(145deg,#fbfcfa,#f7fafb);border-color:#dce6e3}
+@keyframes card-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes soft-twinkle{from{opacity:.10;transform:translateY(-2px)}to{opacity:.24;transform:translateY(2px)}}
+@keyframes festive-drift{from{transform:translate3d(0,0,0);opacity:.65}to{transform:translate3d(-12px,9px,0);opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  body:before,.topbar:after,.card,#toast{animation:none!important}
+  .card:hover,.slot:hover{transform:none}
+}
