@@ -1,12 +1,16 @@
 // 预约表单：代班级必填、时间先后、人数校验；失败保留输入展示服务端 message
-Views.reserve = function(el, params){
+Views.reserve = async function(el, params){
   const labId=params.get('labId')||''; const date=params.get('date')||Utils.nextWeekday(); const start=params.get('start')||'10:00'; const end=params.get('end')||'11:00';
   const u=Auth.user();
+  el.innerHTML = UI.loading();
+  let labs=[]; try{ labs=(await Api.get('/api/labs')).items.filter(l=>l.published); }catch(e){ el.innerHTML=`<p class="error">${Utils.esc(e.message)}</p>`; return; }
   el.innerHTML=`<div class="card"><h2>预约申请</h2><form id="f">
-  <label for="labId">实验室ID</label><input id="labId" type="number" value="${Utils.esc(labId)}" required>
+  <label for="labId">实验室</label><select id="labId" required>${UI.labOptions(labs, labId)}</select>
+  <p class="hint" id="labHint"></p>
   <div class="row"><div><label for="date">日期</label><input id="date" type="date" value="${date}" required></div>
   <div><label for="start">开始</label><input id="start" type="time" step="1800" value="${start}" required></div>
   <div><label for="end">结束</label><input id="end" type="time" step="1800" value="${end}" required></div></div>
+  <p class="hint" id="durHint"></p>
   <label for="cat">用途类别</label><select id="cat"><option>教师组织实验</option><option>教师代学生班级申请</option></select>
   <div id="classBox" hidden><label for="className">相关班级（代申请必填）</label><input id="className"></div>
   <label for="purpose">用途说明</label><textarea id="purpose" required></textarea>
@@ -14,6 +18,11 @@ Views.reserve = function(el, params){
   <div class="row"><div><label for="cname">联系人</label><input id="cname" value="${Utils.esc(u.displayName)}" required></div>
   <div><label for="cphone">联系方式</label><input id="cphone" required></div></div>
   <p class="error" id="err" role="alert"></p><button type="submit">${I18N.t('submit')}</button></form></div>`;
+  const labSel=document.getElementById('labId');
+  const showLabHint=()=>{ const l=labs.find(x=>x.id===Number(labSel.value)); document.getElementById('labHint').textContent=l?`已选 #${l.id} ${l.name}，${l.location}，容量 ${l.capacity} 人`:''; };
+  labSel.addEventListener('change',showLabHint); showLabHint();
+  const durHint=()=>{ const s=document.getElementById('start').value,en=document.getElementById('end').value; const el2=document.getElementById('durHint'); if(s&&en&&s<en){ const mins=(new Date('2000-01-01T'+en)-new Date('2000-01-01T'+s))/60000; el2.textContent=`预约时长：${mins} 分钟`; } else el2.textContent=''; };
+  ['start','end'].forEach(id=>document.getElementById(id).addEventListener('change',durHint));
   const cat=document.getElementById('cat');
   cat.addEventListener('change',()=>{ document.getElementById('classBox').hidden = cat.value!=='教师代学生班级申请'; });
   document.getElementById('f').addEventListener('submit', async e=>{ e.preventDefault();

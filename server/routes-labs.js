@@ -193,6 +193,13 @@ router.post('/labs/:id/exceptions', authRequired, (req, res) => {
   const info = db.prepare('INSERT INTO date_exceptions(lab_id,date,closed,start_time,end_time,reason) VALUES(?,?,?,?,?,?)').run(req.params.id, date, closed ? 1 : 0, startTime || null, endTime || null, reason || '');
   res.status(201).json({ id: Number(info.lastInsertRowid) });
 });
+router.delete('/labs/:id/exceptions/:exceptionId', authRequired, (req, res) => {
+  if (!canManageLab(req.user, Number(req.params.id))) return err(res, 403, '无该实验室管理权限');
+  const info = db.prepare('DELETE FROM date_exceptions WHERE id=? AND lab_id=?').run(req.params.exceptionId, req.params.id);
+  if (!info.changes) return err(res, 404, '日期例外不存在');
+  audit(req.user.id, Number(req.params.id), 'exception_delete', 'date_exception', Number(req.params.exceptionId), '');
+  res.json({ ok: true });
+});
 router.get('/labs/:id/occupancies', authRequired, (req, res) => res.json({ items: db.prepare('SELECT * FROM occupancies WHERE lab_id=? ORDER BY start_at').all(req.params.id) }));
 router.post('/labs/:id/occupancies', authRequired, (req, res) => {
   const labId = Number(req.params.id);

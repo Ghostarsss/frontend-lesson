@@ -50,4 +50,4 @@ express(MIT)、jsonwebtoken(MIT)、bcryptjs(MIT)、cors(MIT)；Node 内置 node:
 本工程骨架与部分代码经 AI 辅助生成/修改，报告中须标注本人独立完成、复用与 AI 辅助的边界；答辩须能解释每个页面、事件函数与 API 调用并现场修改。Git 提交历史保留增量过程，请勿一次性提交冒充全过程。
 
 ## 文档
-`docs/角色功能矩阵.md`、`docs/页面清单.md`、`docs/接口清单.md`、`docs/测试记录.md`
+`docs/四角色说明.md`、`docs/角色功能矩阵.md`、`docs/页面清单.md`、`docs/接口清单.md`、`docs/测试记录.md`

@@ -3,6 +3,7 @@ const express = require('express');
 const { db } = require('./db');
 const { err, nowISO, hasRole, isLabAdmin, adminLabIds, audit, notify, rolesOf } = require('./helpers');
 const { authRequired, requireRole, publicUser } = require('./auth');
+const bcrypt = require('bcryptjs');
 const router = express.Router();
 
 function eqView(e) { return { ...e, borrowable: !!e.borrowable, canBorrow: !!(e.borrowable && e.occupancy_status === '空闲' && e.condition_status === '正常') }; }
@@ -33,6 +34,39 @@ router.put('/equipments/:id/status', authRequired, requireRole('lab_admin'), (re
     .run(occupancyStatus ?? e.occupancy_status, conditionStatus ?? e.condition_status, reason ?? e.status_reason, borrowable !== undefined ? (borrowable ? 1 : 0) : e.borrowable, req.user.id, nowISO(), e.id);
   audit(req.user.id, e.lab_id, 'equipment_status', 'equipment', e.id, `${occupancyStatus || ''}/${conditionStatus || ''}`);
   res.json(eqView(db.prepare('SELECT * FROM equipments WHERE id=?').get(e.id)));
+});
+router.post('/equipments', authRequired, requireRole('lab_admin'), (req, res) => {
+  const { assetCode, name, labId, location, borrowable } = req.body || {};
+  if (!assetCode || !String(assetCode).trim() || !name || !String(name).trim() || !labId) return err(res, 400, '资产标识、名称和实验室必填');
+  if (!isLabAdmin(req.user.id, Number(labId))) return err(res, 403, '只能为自己负责的实验室新增设备');
+  try {
+    const info = db.prepare('INSERT INTO equipments(asset_code,name,lab_id,location,borrowable,updated_by,updated_at) VALUES(?,?,?,?,?,?,?)')
+      .run(String(assetCode).trim(), String(name).trim(), Number(labId), location || '', borrowable === false ? 0 : 1, req.user.id, nowISO());
+    audit(req.user.id, Number(labId), 'equipment_create', 'equipment', Number(info.lastInsertRowid), String(assetCode).trim());
+    res.status(201).json(eqView(db.prepare('SELECT * FROM equipments WHERE id=?').get(Number(info.lastInsertRowid))));
+  } catch { return err(res, 409, '资产标识已存在'); }
+});
+router.put('/equipments/:id', authRequired, requireRole('lab_admin'), (req, res) => {
+  const e = db.prepare('SELECT * FROM equipments WHERE id=?').get(req.params.id);
+  if (!e) return err(res, 404, '设备不存在');
+  if (!isLabAdmin(req.user.id, e.lab_id)) return err(res, 403, '无该实验室设备管理权限');
+  const { name, location, borrowable } = req.body || {};
+  if (name !== undefined && !String(name).trim()) return err(res, 400, '设备名称不能为空');
+  db.prepare('UPDATE equipments SET name=?,location=?,borrowable=?,updated_by=?,updated_at=? WHERE id=?')
+    .run(name !== undefined ? String(name).trim() : e.name, location !== undefined ? location : e.location, borrowable !== undefined ? (borrowable ? 1 : 0) : e.borrowable, req.user.id, nowISO(), e.id);
+  audit(req.user.id, e.lab_id, 'equipment_update', 'equipment', e.id, e.asset_code);
+  res.json(eqView(db.prepare('SELECT * FROM equipments WHERE id=?').get(e.id)));
+});
+router.delete('/equipments/:id', authRequired, requireRole('lab_admin'), (req, res) => {
+  const e = db.prepare('SELECT * FROM equipments WHERE id=?').get(req.params.id);
+  if (!e) return err(res, 404, '设备不存在');
+  if (!isLabAdmin(req.user.id, e.lab_id)) return err(res, 403, '无该实验室设备管理权限');
+  const active = db.prepare("SELECT COUNT(*) c FROM borrowing_items bi JOIN borrowings b ON b.id=bi.borrowing_id WHERE bi.equipment_id=? AND b.status IN ('待院长审批','待交付','借用中')").get(e.id).c;
+  if (active) return err(res, 409, '设备还有进行中的借用，不能删除');
+  db.prepare('DELETE FROM borrowing_items WHERE equipment_id=?').run(e.id);
+  db.prepare('DELETE FROM equipments WHERE id=?').run(e.id);
+  audit(req.user.id, e.lab_id, 'equipment_delete', 'equipment', e.id, e.asset_code);
+  res.json({ ok: true });
 });
 router.post('/borrowings', authRequired, requireRole('teacher'), (req, res) => {
   const { labId, equipmentIds, purpose, pickupAt, returnAt } = req.body || {};
@@ -147,23 +181,57 @@ router.post('/notifications/:id/read', authRequired, (req, res) => {
   res.json({ ok: true });
 });
 router.post('/notifications/read-all', authRequired, (req, res) => { db.prepare('UPDATE notifications SET is_read=1 WHERE user_id=?').run(req.user.id); res.json({ ok: true }); });
+router.delete('/notifications/:id', authRequired, (req, res) => {
+  const info = db.prepare('DELETE FROM notifications WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
+  if (!info.changes) return err(res, 404, '消息不存在');
+  res.json({ ok: true });
+});
 // 用户与授权（超管）
 router.get('/users', authRequired, requireRole('super_admin'), (req, res) => {
   const items = db.prepare('SELECT * FROM users ORDER BY id').all().map(u => ({ ...publicUser(u), adminLabIds: adminLabIds(u.id) }));
   res.json({ items });
+});
+const ALL_ROLES = ['teacher', 'dean', 'lab_admin', 'super_admin', 'student'];
+router.post('/users', authRequired, requireRole('super_admin'), (req, res) => {
+  const { username, displayName, password, roles } = req.body || {};
+  if (!username || !String(username).trim() || !displayName || !String(displayName).trim()) return err(res, 400, '用户名和姓名必填');
+  if (!password || String(password).length < 6) return err(res, 400, '初始密码至少 6 位');
+  const roleList = Array.isArray(roles) ? roles : [];
+  if (roleList.some(r => !ALL_ROLES.includes(r))) return err(res, 400, '角色无效');
+  try {
+    const info = db.prepare('INSERT INTO users(username,password_hash,display_name,roles,status,created_at) VALUES(?,?,?,?,?,?)')
+      .run(String(username).trim(), bcrypt.hashSync(String(password), 10), String(displayName).trim(), JSON.stringify(roleList), 'active', nowISO());
+    audit(req.user.id, null, 'user_create', 'user', Number(info.lastInsertRowid), String(username).trim());
+    res.status(201).json({ ...publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(Number(info.lastInsertRowid))), adminLabIds: [] });
+  } catch { return err(res, 409, '用户名已存在'); }
+});
+router.put('/users/:id', authRequired, requireRole('super_admin'), (req, res) => {
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
+  if (!u) return err(res, 404, '用户不存在');
+  const { displayName, status } = req.body || {};
+  if (displayName !== undefined && !String(displayName).trim()) return err(res, 400, '姓名不能为空');
+  if (status !== undefined && !['active', 'disabled'].includes(status)) return err(res, 400, '状态无效');
+  if (status === 'disabled' && u.id === req.user.id) return err(res, 400, '不能停用自己的账号');
+  db.prepare('UPDATE users SET display_name=?,status=? WHERE id=?').run(displayName !== undefined ? String(displayName).trim() : u.display_name, status ?? u.status, u.id);
+  audit(req.user.id, null, 'user_update', 'user', u.id, status || '');
+  res.json({ ...publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)), adminLabIds: adminLabIds(u.id) });
 });
 router.put('/users/:id/roles', authRequired, requireRole('super_admin'), (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
   if (!u) return err(res, 404, '用户不存在');
   const { roles } = req.body || {};
   if (!Array.isArray(roles)) return err(res, 400, 'roles 须为数组');
+  if (roles.some(r => !ALL_ROLES.includes(r))) return err(res, 400, '角色无效');
+  if (u.id === req.user.id && !roles.includes('super_admin')) return err(res, 400, '不能取消自己的超级管理员角色');
   db.prepare('UPDATE users SET roles=? WHERE id=?').run(JSON.stringify(roles), u.id);
   audit(req.user.id, null, 'user_roles_update', 'user', u.id, roles.join(','));
   res.json(publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)));
 });
 router.post('/users/:id/lab-admin', authRequired, requireRole('super_admin'), (req, res) => {
   const { labId } = req.body || {};
-  if (!labId) return err(res, 400, 'labId 必填');
+  if (!labId) return err(res, 400, '请选择实验室');
+  if (!db.prepare('SELECT 1 FROM users WHERE id=?').get(req.params.id)) return err(res, 404, '用户不存在');
+  if (!db.prepare('SELECT 1 FROM labs WHERE id=?').get(labId)) return err(res, 404, '实验室不存在');
   try { db.prepare('INSERT INTO lab_admins(user_id,lab_id,granted_by) VALUES(?,?,?)').run(req.params.id, labId, req.user.id); } catch { return err(res, 409, '已授权，请勿重复'); }
   audit(req.user.id, labId, 'lab_admin_grant', 'user', Number(req.params.id), `实验室 ${labId}`);
   res.status(201).json({ ok: true });

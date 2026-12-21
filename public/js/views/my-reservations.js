@@ -2,7 +2,17 @@
 Views.myReservations = async function(el){
   el.innerHTML=UI.loading();
   try{ const d=await Api.get('/api/reservations/mine');
-    el.innerHTML=`<div class="card"><h2>${I18N.t('myReservations')}</h2>${d.items.length?`<table><thead><tr><th>编号</th><th>实验室</th><th>时间</th><th>状态</th><th>操作</th></tr></thead><tbody>${d.items.map(r=>`<tr><td>#${r.id}</td><td>${Utils.esc(r.labName)}</td><td>${Utils.fmtDT(r.start_at)} ~ ${Utils.fmtDT(r.end_at)}</td><td>${Utils.badge(r.status)}</td><td><a href="#/reservations/${r.id}">详情</a></td></tr>`).join('')}</tbody></table>`:UI.empty()}</div>`;
+    const statuses=[...new Set(d.items.map(r=>r.status))];
+    el.innerHTML=`<div class="card"><h2>${I18N.t('myReservations')}</h2>
+    <div class="toolbar"><div><label for="resSearch">搜索实验室</label><input id="resSearch" placeholder="输入实验室名称"></div>
+    <div><label for="resFilter">按状态筛选</label><select id="resFilter"><option value="">全部状态</option>${statuses.map(x=>`<option>${Utils.esc(x)}</option>`).join('')}</select></div></div>
+    <div id="resList"></div></div>`;
+    function render(){ const q=document.getElementById('resSearch').value.trim(); const f=document.getElementById('resFilter').value;
+      const items=d.items.filter(r=>(!q||r.labName.includes(q))&&(!f||r.status===f));
+      document.getElementById('resList').innerHTML=items.length?`<table><thead><tr><th>编号</th><th>实验室</th><th>时间</th><th>状态</th><th>操作</th></tr></thead><tbody>${items.map(r=>`<tr><td>#${r.id}</td><td>${Utils.esc(r.labName)}</td><td>${Utils.fmtDT(r.start_at)} ~ ${Utils.fmtDT(r.end_at)}</td><td>${Utils.badge(r.status)}</td><td><a href="#/reservations/${r.id}">详情</a></td></tr>`).join('')}</tbody></table>`:UI.empty('没有符合条件的预约'); }
+    document.getElementById('resSearch').addEventListener('input',render);
+    document.getElementById('resFilter').addEventListener('change',render);
+    render();
   }catch(e){ el.innerHTML=`<p class="error">${Utils.esc(e.message)}</p>`; }
 };
 Views.reservationDetail = async function(el, id){
@@ -22,8 +32,8 @@ Views.reservationDetail = async function(el, id){
     <div>${actions}</div><h3>时间线</h3><ul>${(r.timeline||[]).map(t=>`<li>${Utils.fmtDT(t.created_at)} ${Utils.esc(t.action)} ${Utils.esc(t.detail||'')}</li>`).join('')||'<li>暂无</li>'}</ul></div>${postUse}
     <div class="card" id="reschedBox" hidden><h3>改期（原预约保留至审核结果）</h3><label>新日期</label><input id="rd" type="date" value="${Utils.nextWeekday()}"><div class="row"><div><label>开始</label><input id="rs" type="time" step="1800" value="14:00"></div><div><label>结束</label><input id="re" type="time" step="1800" value="15:00"></div></div><button id="doResched">提交改期</button></div>`;
     const bind=(bid,fn)=>{ const b=document.getElementById(bid); if(b) b.addEventListener('click',fn); };
-    bind('withdrawBtn', async()=>{ try{ await Api.post(`/api/reservations/${id}/withdraw`); UI.toast('已撤回'); Views.reservationDetail(el,id);}catch(e){UI.toast(e.message);} });
-    bind('cancelBtn', async()=>{ try{ await Api.post(`/api/reservations/${id}/cancel`); UI.toast('已取消'); Views.reservationDetail(el,id);}catch(e){UI.toast(e.message);} });
+    bind('withdrawBtn', async()=>{ if(!UI.confirm('确定撤回这条预约吗？')) return; try{ await Api.post(`/api/reservations/${id}/withdraw`); UI.toast('已撤回'); Views.reservationDetail(el,id);}catch(e){UI.toast(e.message);} });
+    bind('cancelBtn', async()=>{ if(!UI.confirm('确定取消这条预约吗？')) return; try{ await Api.post(`/api/reservations/${id}/cancel`); UI.toast('已取消'); Views.reservationDetail(el,id);}catch(e){UI.toast(e.message);} });
     bind('revokeBtn', async()=>{ try{ await Api.post(`/api/reservations/${id}/revoke`,{reason:document.getElementById('revokeReason').value}); UI.toast('已撤销'); Views.reservationDetail(el,id);}catch(e){UI.toast(e.message);} });
     bind('reschedBtn', ()=>{ document.getElementById('reschedBox').hidden=false; });
     bind('doResched', async()=>{ try{ await Api.post(`/api/reservations/${id}/reschedule`,{startAt:`${document.getElementById('rd').value}T${document.getElementById('rs').value}:00`,endAt:`${document.getElementById('rd').value}T${document.getElementById('re').value}:00`}); UI.toast('改期已提交，原预约仍有效'); location.hash='#/my-reservations'; }catch(e){UI.toast(e.message);} });

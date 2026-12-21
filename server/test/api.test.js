@@ -102,6 +102,29 @@ async function main() {
     check('F09 重复交付被拒409', deliver2.status === 409);
     const ret = await req('POST', `/api/borrowings/${bor.data.id}/return`, tAdmin, { damaged: false, note: '正常' });
     check('F09 归还验收已归还', ret.data.status === '已归还');
+    // F13 增删改查补齐：设备新增/编辑/删除、账号新增/停用、消息删除、日期例外删除
+    const eqNew = await req('POST', '/api/equipments', tAdmin, { assetCode: 'EQ-TEST-1', name: '测试设备', labId: 1, location: '柜1' });
+    check('F13 管理员新增设备', eqNew.status === 201, JSON.stringify(eqNew.data));
+    const eqDeny = await req('POST', '/api/equipments', tAdmin2, { assetCode: 'EQ-TEST-2', name: '越权设备', labId: 1 });
+    check('F13 无范围新增设备被拒403', eqDeny.status === 403);
+    const eqEdit = await req('PUT', `/api/equipments/${eqNew.data.id}`, tAdmin, { name: '测试设备改名' });
+    check('F13 编辑设备', eqEdit.data.name === '测试设备改名');
+    const eqDel = await req('DELETE', `/api/equipments/${eqNew.data.id}`, tAdmin);
+    check('F13 删除设备', eqDel.data.ok === true);
+    const userNew = await req('POST', '/api/users', tSuper, { username: 'teacher9', displayName: '教师九', password: '123456', roles: ['teacher'] });
+    check('F13 超管新增账号', userNew.status === 201, JSON.stringify(userNew.data));
+    const grant = await req('POST', `/api/users/${userNew.data.id}/lab-admin`, tSuper, { labId: 9999 });
+    check('F13 授权不存在实验室被拒404', grant.status === 404);
+    const disable = await req('PUT', `/api/users/${userNew.data.id}`, tSuper, { status: 'disabled' });
+    check('F13 停用账号', disable.data.status === 'disabled');
+    const noti = await req('GET', '/api/notifications', tTeacher);
+    if (noti.data.items.length) {
+      const delNoti = await req('DELETE', `/api/notifications/${noti.data.items[0].id}`, tTeacher);
+      check('F13 删除本人消息', delNoti.data.ok === true);
+    }
+    const exc = await req('POST', '/api/labs/1/exceptions', tAdmin, { date: '2027-01-01', closed: true, reason: '元旦' });
+    const excDel = await req('DELETE', `/api/labs/1/exceptions/${exc.data.id}`, tAdmin);
+    check('F13 删除日期例外', excDel.data.ok === true);
     // 首页可访问
     const home = await fetch(BASE + '/');
     const html = await home.text();
