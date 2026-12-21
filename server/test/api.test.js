@@ -102,6 +102,15 @@ async function main() {
     check('F09 重复交付被拒409', deliver2.status === 409);
     const ret = await req('POST', `/api/borrowings/${bor.data.id}/return`, tAdmin, { damaged: false, note: '正常' });
     check('F09 归还验收已归还', ret.data.status === '已归还');
+    // F14 种子演示数据：院长/管理员待办非空
+    const deanApps = await req('GET', '/api/lab-applications/pending', tDean);
+    check('F14 院长创建审批有种子数据', deanApps.data.items.length >= 3, JSON.stringify(deanApps.data.items.length));
+    const deanBor = await req('GET', '/api/borrowings/pending', tDean);
+    check('F14 院长借用审批有种子数据', deanBor.data.items.length >= 3, JSON.stringify(deanBor.data.items.length));
+    const queue = await req('GET', '/api/reservations/queue', tAdmin);
+    check('F14 管理员审核队列有种子数据', queue.data.items.length >= 1);
+    const todos = await req('GET', '/api/post-use/todos', tAdmin2);
+    check('F14 异常待办有种子数据', todos.data.items.length >= 1);
     // F13 增删改查补齐：设备新增/编辑/删除、账号新增/停用、消息删除、日期例外删除
     const eqNew = await req('POST', '/api/equipments', tAdmin, { assetCode: 'EQ-TEST-1', name: '测试设备', labId: 1, location: '柜1' });
     check('F13 管理员新增设备', eqNew.status === 201, JSON.stringify(eqNew.data));

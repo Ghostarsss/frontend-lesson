@@ -202,3 +202,16 @@ details[open ] summary{margin-bottom:10px}
 .list-line:last-child{border-bottom:0}
 .unread{border-left:4px solid var(--gold)}
 @media(max-width:680px){.toolbar>*{min-width:100%}.toolbar>.actions{width:100%}}
+
+/* WORKSPACE 侧边栏固定：页面滚动时导航不动，只有右侧内容滚动 */
+.layout{align-items:flex-start}
+#sideNav{
+  position:sticky;
+  top:70px;
+  height:calc(100vh - 70px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+@media(max-width:680px){
+  #sideNav{position:static;height:auto;overflow-x:auto;overflow-y:hidden}
+}
